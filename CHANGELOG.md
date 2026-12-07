@@ -27,6 +27,13 @@ All notable changes to this project are documented here. The format follows
   failed, expires within two hours, was another file or that a restart cut short is made
   again. **Breaking:** new variants in `Request` and `Event`, and the new
   `types::model::UploadState`.
+- WebAssembly: a Rust layer built into the same module can work with the client without a JS
+  round trip (`wasm::Heard`, `wasm::Listener`): `Client::listen` hears the runtime's events
+  in order, `send` injects a `Request`, `known_friend` reads the roster, `kv_get`/`kv_put`/
+  `kv_delete`/`kv_keys` keep the layer's own rows in the sealed store under a namespace, and
+  `files_put`/`files_take`/`files_with` use the runtime's file memory.
+- Feature `embedded-js`: the JS class is `SimplexClient` instead of `Client`, for a module
+  that embeds this client and exports a `Client` of its own.
 
 ## [0.6.0] - 2026-11-26
 
