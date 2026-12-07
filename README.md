@@ -326,6 +326,23 @@ client.on("fileProgress", ({ percent, sending }) => {
 });
 ```
 
+A file for many friends goes up once (Rust; `Request::UploadFile`, `SendUploaded`,
+`DeleteUpload`): each friend gets an ordinary file message with a recipient description of
+their own, and more recipients are added on the servers (`FADD`) when the spare ones run out.
+
+```rust
+client.upload_file("notes.pdf", "notes.pdf")?; // Event::Upload { name, state: UploadState::Ready { .. } }
+for f in client.friends() {
+    client.send_uploaded(f.chat(), "notes.pdf", "this week's notes")?;
+}
+client.delete_upload("notes.pdf")?; // off the servers
+```
+
+In wasm a received file can also be read while it downloads (`Request::StreamFile`,
+`wasm::Client::file_stream`): only the chunks a read needs are fetched, each checked against
+the SHA-256 the file description names before any of its bytes is used; the whole-file checks
+run as the chunks arrive.
+
 ### Disappearing messages
 
 A timer makes new messages in a chat go after that many seconds: the user's own from when they
@@ -398,6 +415,10 @@ console.log(friend.raw.incognito); // the name they know you by
 
 Groups always get your own profile; joining one incognito is not supported yet.
 
+`connect` through a link you already joined only reads that friend back; `connect_new` makes
+another connection through it, and `connect_new_incognito` does so by a random name of its
+own each time, so whoever answers cannot tell two such connections are the same user.
+
 ### Your address
 
 ```js
@@ -455,6 +476,9 @@ restart, before it was acknowledged, comes again, and a group member's data that
 both from them and through the host comes twice. A blocked member's data is dropped. Data
 under a tag the client did not register arrives as a message with its fallback text.
 
+`send_data_batch(friend, tag, items, fallback)` sends several to one contact, in order, in as
+few SimpleX messages as fit. Data gets no delivery receipt (it makes no chat item).
+
 ### Your own housekeeping
 
 These stay on your device and nobody is told:
@@ -471,6 +495,11 @@ await friend.setMessageTtl(0);         // except this one; null follows your own
 
 Old messages are looked for every half hour, as the official apps do, and a group's messages
 of the last 12 hours stay whatever time they say they were sent.
+
+A client that need not keep what friends write (a bot) can say so when it starts:
+`ClientBuilder::keep_received_texts(false)` still tells every received text, notice and call
+line as `Event::Message` but never stores it (file offers are stored), and
+`received_texts_per_contact(max)` keeps only the newest `max` per friend.
 
 ## Limits
 
@@ -697,6 +726,7 @@ await owner.addChannelRelays(news.id, [{ address: other, name: "other" }]);
 | `native` | yes | Threads, TCP and TLS, the SQLite store, the engine and `Client` |
 | `wasm` | no | The client in a browser, Node.js or Bun, through a WebSocket tunnel or TCP; use with `--no-default-features` |
 | `testing` | no | The in-memory SMP server and agent test doubles (`agent::testing`) and `ClientBuilder::start_in_memory`, for end-to-end tests without a network |
+| `embedded-js` | no | With `wasm`: the JS class is `SimplexClient`, for a module that embeds this client and exports a `Client` of its own (a Rust layer in the same module uses `wasm::Listener`) |
 
 ```rust
 // [dev-dependencies] simplex-client = { git = "…", features = ["testing"] }
@@ -705,6 +735,23 @@ let alice = Client::builder(dir_a).key("k").start_in_memory(&server)?;
 let bob = Client::builder(dir_b).key("k").start_in_memory(&server)?;
 bob.connect(&alice.create_invite()?)?;
 ```
+
+### Building for speed
+
+The PQ ratchet's sntrup761 code (the `sntrup761` crate) has AVX2 paths that are only built
+when the target feature is on. A ratchet step makes a key pair, encapsulates and
+decapsulates: about 12 ms of CPU without AVX2 and about 1.3 ms with it, on the same keys from
+the same seeds. Natively, key pairs are made ahead on threads of their own, so the engine
+thread does not wait for them, but a busy client still pays for them. On x86-64 machines
+with AVX2, build with it:
+
+```sh
+RUSTFLAGS="-C target-cpu=x86-64-v3" cargo build --release
+```
+
+`scripts/send-bench.sh` measures a client's traffic with N friends over a local
+`smp-server`: a fan-out with the friends offline, or (`BENCH_MODE=online`) both ways with
+the friends online, including ping-pong rounds where every message is a ratchet step.
 
 ## Protocol versions tracked
 
