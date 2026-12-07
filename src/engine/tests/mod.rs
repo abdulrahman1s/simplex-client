@@ -8,6 +8,7 @@ mod change;
 mod channels;
 mod chats_changed;
 mod codes;
+mod commit_failure;
 mod conn_events;
 mod contact;
 pub(crate) mod data;
