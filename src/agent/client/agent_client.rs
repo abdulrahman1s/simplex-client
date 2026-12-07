@@ -33,6 +33,16 @@ pub struct AgentClient {
     pub(crate) by_rcv: HashMap<Vec<u8>, ConnId>,
     /// Eviction: emptied by `drain_events`, which the engine calls after each call into the agent.
     pub(crate) events: Vec<AgentEvent>,
+    /// The receive queue of a connection deleted while its NEW was out, to DEL once the NEW is
+    /// answered. Eviction: an entry leaves with that answer (every tagged command gets one), or on `close`.
+    pub(crate) orphans: HashMap<ConnId, crate::agent::records::RcvQueue>,
+    /// Requests on an address whose ACK waits for the answer (address, request number) to the
+    /// SMP message id and the wall-clock ms by which it goes anyway (`request_in.rs`).
+    /// Eviction: an entry leaves on accept, reject, that deadline, or `close`.
+    pub(crate) held_requests: HashMap<(ConnId, i64), (Vec<u8>, i64)>,
+    /// Relays drawn ahead per operator for the next queue (`choice.rs`). Eviction: an entry
+    /// leaves when one of its relays is used, or leaves the configuration.
+    pub(crate) drawn: HashMap<Option<u8>, Vec<SmpServer>>,
     /// Tests stop a queue rotation between its stored steps, to restart there.
     #[cfg(test)]
     pub(crate) hold_switch: bool,
@@ -89,6 +99,9 @@ impl AgentClient {
             conns: HashMap::new(),
             by_rcv: HashMap::new(),
             events: Vec::new(),
+            orphans: HashMap::new(),
+            held_requests: HashMap::new(),
+            drawn: HashMap::new(),
             #[cfg(test)]
             hold_switch: false,
         }
@@ -111,13 +124,28 @@ impl AgentClient {
                 [send, step]
             })
             .flatten()
+            .chain(self.held_requests.values().map(|(_, at)| *at))
             .min()
+    }
+
+    /// Holds the commands sent from here until `flush`, which writes each server's in one batch.
+    pub fn cork(&mut self) {
+        #[cfg(feature = "native")]
+        self.servers.cork();
+    }
+
+    /// Sends what `cork` held.
+    pub fn flush(&mut self) {
+        #[cfg(feature = "native")]
+        self.servers.flush();
     }
 
     /// Closes every SMP connection; the state stays in the store.
     pub fn close(&mut self) {
         self.servers.close_all();
         self.ops.forget_server(|_| false);
+        self.orphans.clear();
+        self.held_requests.clear();
         self.proxies.clear();
     }
 

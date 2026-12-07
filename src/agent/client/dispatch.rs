@@ -39,6 +39,7 @@ impl AgentClient {
                 self.drive(store, id);
             }
         }
+        self.open_drawn();
         Ok(())
     }
 
@@ -103,6 +104,7 @@ impl AgentClient {
         for id in due {
             self.drive(store, id);
         }
+        self.release_overdue_requests(now);
         self.finish_overdue(store);
         self.close_unused_servers();
     }
@@ -147,7 +149,7 @@ impl AgentClient {
         answer: Result<Response, SmpError>,
     ) {
         if !self.conns.contains_key(&id) {
-            return;
+            return self.on_orphan_answer(id, kind, answer);
         }
         let r = match kind {
             OpKind::NewQueue
@@ -156,6 +158,7 @@ impl AgentClient {
             | OpKind::Lset
             | OpKind::Skey
             | OpKind::Request => self.on_step_answer(store, id, kind, answer),
+            OpKind::ReplyQueue => self.on_reply_queue_answer(store, id, answer),
             OpKind::Sub => {
                 self.on_subscribed(id, answer);
                 Ok(())

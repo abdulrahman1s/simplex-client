@@ -34,6 +34,33 @@ All notable changes to this project are documented here. The format follows
   `files_put`/`files_take`/`files_with` use the runtime's file memory.
 - Feature `embedded-js`: the JS class is `SimplexClient` instead of `Client`, for a module
   that embeds this client and exports a `Client` of its own.
+- `Client::send_data_batch(friend, tag, items, fallback_text)` (`Request::SendDataBatch`):
+  several application-data messages to one contact, in order, packed into one chat JSON batch
+  while it fits the PQ message size uncompressed, so they take as few SimpleX messages as fit.
+  **Breaking:** a new `Request` variant.
+
+### Changed
+
+- Application data (`send_data` and the like) is acknowledged without a SimpleX delivery
+  receipt: such messages make no chat item, so the receipt marked nothing yet doubled the
+  messages on each connection. Ordinary messages keep theirs.
+- Fewer round trips over slow relays. The commands one engine turn makes go out in one
+  transport block, so a reply is not held back behind another's unacknowledged ACK (a relay
+  without `TCP_NODELAY`), and never two on the same queue in one block, since a relay runs a
+  block's commands last-first. SENDs go on a second connection to the relay once it is up
+  (one queue's messages still go one at a time, so nothing is reordered); its up and down
+  events do not touch subscriptions. The client opens its own relay at start.
+- Joining: a join through a short address link creates its reply queue while the link is
+  read (and deletes it if the link fails or the join is deleted); joining an invitation makes
+  the reply queue beside `SKEY`. An address request's ACK waits, at most 2 s, for the answer
+  and leaves with it; a request delivered again while its ACK is held is told once.
+- New queues and proxies go on a relay of another operator, then another host, at random, as
+  simplexmq's `getNextServer` does; two relays per operator are opened ahead.
+
+### Fixed
+
+- Four flaky tests: fake-agent events are ordered, the TLS mock echoes, keepalive windows are
+  wider, and the ratchet agreement is read from events.
 
 ## [0.6.0] - 2026-11-26
 
