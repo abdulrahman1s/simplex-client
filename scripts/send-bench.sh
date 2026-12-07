@@ -6,8 +6,10 @@
 #   SMP_SERVER_BIN=/path/to/smp-server scripts/send-bench.sh [N] [M] [-- wrapper...]
 #
 # N friends (default 100), M messages to each (default 10; keep M under the relay's queue
-# quota of 128, as the friends are offline while the host sends). BENCH_BIN overrides the
-# binary; words after `--` wrap it (for example `perf record -g`).
+# quota of 128, as the friends are offline while the host sends). BENCH_MODE=online keeps the
+# friends online in a process of their own and times fan-outs both ways and ping-pong rounds.
+# BENCH_BIN overrides the binary; words after `--` wrap it (for example `perf record -g`; the
+# host prints its pid, as the friends' process runs the same binary).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
