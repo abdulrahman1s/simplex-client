@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format follows
 - CI and release workflows pin every action by commit, check out without persisted
   credentials, run with read-only `contents` permission, and install `cargo-deny` through
   `taiki-e/install-action`; Dependabot waits 7 days before proposing a new release.
+- Connecting incognito (`connect_incognito`, `connect_new_incognito`) fails with
+  `RequestFailed` when no random name can be drawn, instead of connecting with the user's own
+  profile.
 
 ### Added
 
@@ -54,6 +57,24 @@ All notable changes to this project are documented here. The format follows
   reader is `xftp::MemStream` with `xftp::{Checked, Failure}`. The threads build has no
   stream transfer layer: `StreamFile` fails there with "not available in this build".
   **Breaking:** a new `Request` variant.
+- `Client::connect_new_incognito` (`Request::ConnectNewIncognito`): a new connection through an
+  invitation or an address, by a random name of its own, so whoever answers two such
+  connections (one address, dialled twice) cannot tell they are the same user.
+  **Breaking:** a new `Request` variant.
+- `ClientBuilder::keep_received_texts(false)`: what friends send in direct chats other than
+  files (texts, notices, call lines) still arrives as `Event::Message` but is never written to
+  the store, and what was stored before is deleted at `start`. Such an item gets an id no
+  stored item will have, but is not in `history`, cannot be replied to, reacted to or
+  forwarded by id, and does not count as unread; its edits, deletions and reactions are
+  ignored, and one the relay delivers again (after a crash before its acknowledgement) arrives
+  again. File offers are always stored. On by default.
+- `ClientBuilder::received_texts_per_contact(max)`: while those are kept, at most `max` per
+  friend stay. When one more is stored the oldest past the newest `max` are deleted (and
+  uncounted when unread), with a deleted file message's file record and local copy, and
+  `start` trims every friend's chat the same way, without telling the caller. Files and the
+  user's own messages are not counted. No cap by default. **Breaking:** `Config` has the two
+  new public fields `keep_received_texts` and `received_texts_per_contact`, so code that
+  builds a `Config` literal must set them (`true` and `None` keep the old behaviour).
 
 ### Changed
 
