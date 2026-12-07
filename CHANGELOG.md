@@ -42,6 +42,18 @@ All notable changes to this project are documented here. The format follows
   or an address even when the user is connected through that link already (`connect` only
   reads that one back), for apps that keep one connection per purpose. **Breaking:** a new
   `Request` variant.
+- A received file read while it downloads (WebAssembly): `Request::StreamFile { chat, item }`
+  is `ReceiveFile` with a random-access reader, `engine::FileStream` from
+  `wasm::Client::file_stream(chat, item)`. Only the chunks a read needs are fetched (chunk 0
+  first for the length and header, then the read's chunk, a few ahead, then the rest in order
+  for the whole-file checks). Every chunk's SHA-256 from the file description is checked
+  before any of its bytes is used, and decrypted at its offset (`crypto::sb_xor_at`, the
+  secretbox keystream at any offset). The SHA-512, the Poly1305 tag and the declared length
+  are checked in order as chunks arrive; a stream can also hold a promised size and SHA3-256
+  (`MemStream::expect`, `FileStream::expect`), and a mismatch fails every read. The sans-I/O
+  reader is `xftp::MemStream` with `xftp::{Checked, Failure}`. The threads build has no
+  stream transfer layer: `StreamFile` fails there with "not available in this build".
+  **Breaking:** a new `Request` variant.
 
 ### Changed
 
