@@ -6,8 +6,43 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-07
+
+This release is breaking:
+
+- **Store format.** A store opened by 0.7.0 cannot be used by 0.6.x again. Every ratchet is
+  stored in two rows from the first start (0.6.x cannot read them), and a queued message is
+  stored as its ratchet step and agent message instead of its sealed body (0.6.x cannot read
+  those either: messages still queued would not be sent). 0.7.0 reads everything 0.6.x
+  stored.
+- **API.** New variants in `types::Request` (`UploadFile`, `SendUploaded`, `DeleteUpload`,
+  `SendDataBatch`, `ConnectNew`, `ConnectNewIncognito`, `StreamFile`) and `types::Event`
+  (`Upload`), so a match that names every variant needs them; new public fields in
+  `types::Config` (`keep_received_texts`, `received_texts_per_contact`),
+  `agent::client::AgentEvent::End` (`resubscribing`) and `agent::records::{RcvQueue,
+  SndQueue}` (the secrets kept in memory), so code that builds them as literals must set
+  them. Lower-level types changed too: `agent::records::Batch::ratchet` takes the ratchet
+  last stored, `agent::records::PendingSend::body` is a `SendBody`, and the engine's file
+  jobs and transfer results have new variants for shared uploads and streams.
+- **Texts.** `net::NetError` and `SmpError::Proxy` no longer name the host or port in their
+  `Display`.
+
 ### Security
 
+- No SEND or ACK leaves before the store state it used (the ratchet step, the queued message,
+  the received message) is on disk. With `synchronous = NORMAL` SQLite synced its log only at
+  checkpoints, so a power loss or OS crash could take back commits whose commands had already
+  gone, and a ratchet could use a message key twice. A thread of its own (`store-sync`) now
+  syncs the log (`fdatasync`) after commits, as many engine turns per sync as committed
+  meanwhile, and a turn's commands wait until a sync covers its commit; the engine goes on
+  meanwhile, and stops taking work while 256 turns wait. A failed sync is not retried: what
+  waits is dropped and the engine stops, and a restart sends again from the store. Closing
+  waits up to 5 s for the last sync. `synchronous = FULL` gives the same guarantee but syncs
+  inside every commit on the engine thread. Measured with `send_bench` on btrfs (an
+  `fdatasync` about 10 ms), back-to-back pairs against no sync: a fan-out to 500 offline
+  friends 2 470 -> 2 240 messages/s here and 90 with FULL; a fan-out of texts to 100 online
+  friends 545 -> 580 (FULL 58); ping-pong 463 -> 425 (FULL 280). Events still reach the application
+  before their state is on disk; a store in memory (WebAssembly) has no log to sync.
 - `curve25519-dalek` is 5.1.0 (RUSTSEC-2026-0620). The advisory is about its AVX-512 backend,
   which these builds never turn on, but `cargo deny` refuses the old version. The lockfile
   also moves `pin-project-lite` from the yanked 0.2.17 to 0.2.19.
@@ -119,7 +154,10 @@ Sending many messages to many connections, as a host fanning an event out to its
 measured with the new `examples/send_bench` (`scripts/send-bench.sh`: one client, N friends
 over a local smp-server, M messages each). At N = 1000, M = 20 on a SQLite store on btrfs, CPU
 per message falls from about 1 750 µs to about 820 µs and throughput rises from about 520 to
-about 1 800 messages/s. Nothing on the wire changes.
+about 1 800 messages/s. With the friends online (`BENCH_MODE=online`: fan-outs both ways
+and ping-pong rounds where every message is a PQ ratchet step), the last three changes
+below take ping-pong from about 150 to 400 messages/s and cut the bytes written per message
+received by a third. Nothing on the wire changes.
 
 - A message header no longer works out the public half of the ratchet key (an X448
   multiplication, about half of all CPU), and a message's box no longer works out the send
@@ -728,7 +766,8 @@ These additions are breaking: new variants in public enums and a new field on a 
 - A group member's chat version range follows each JSON message they send, not only the
   handshake (`updateMemberChatVRange`).
 
-[Unreleased]: https://github.com/abdulrahman1s/simplex-client/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/abdulrahman1s/simplex-client/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/abdulrahman1s/simplex-client/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/abdulrahman1s/simplex-client/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/abdulrahman1s/simplex-client/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/abdulrahman1s/simplex-client/compare/v0.3.0...v0.4.0
