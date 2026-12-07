@@ -105,8 +105,6 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- Four flaky tests: fake-agent events are ordered, the TLS mock echoes, keepalive windows are
-  wider, and the ratchet agreement is read from events.
 - A receive queue no longer stays unsubscribed while its relay session stays up, where nothing
   reached the client on it until the session dropped. A SUB that failed with a temporary error
   (a slow relay's timeout) is sent again after 5 s, doubling to 60 s, instead of only on the
@@ -145,6 +143,11 @@ about 1 800 messages/s. Nothing on the wire changes.
   Each SQLite store has one more thread and connection.
 - The SMP writer keeps each queue's X25519 authenticator secret for the session instead of a
   curve multiplication per command.
+- Receiving no longer works out the receive queue's two X25519 secrets (the relay's layer and
+  the sender's box) for every message: they are kept in memory beside the queue's keys, as the
+  send side's are, and worked out again if a key is set anew. With 100 friends sending data to
+  one client, the engine thread's CPU per received message falls from about 370 to 255 µs and
+  the process's from about 600 to 490 µs.
 
 ## [0.6.0] - 2026-11-26
 
