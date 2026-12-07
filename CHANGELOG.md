@@ -38,6 +38,10 @@ All notable changes to this project are documented here. The format follows
   several application-data messages to one contact, in order, packed into one chat JSON batch
   while it fits the PQ message size uncompressed, so they take as few SimpleX messages as fit.
   **Breaking:** a new `Request` variant.
+- `Client::connect_new(link)` (`Request::ConnectNew`): a new connection through an invitation
+  or an address even when the user is connected through that link already (`connect` only
+  reads that one back), for apps that keep one connection per purpose. **Breaking:** a new
+  `Request` variant.
 
 ### Changed
 
