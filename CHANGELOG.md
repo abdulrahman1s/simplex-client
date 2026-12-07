@@ -15,6 +15,19 @@ All notable changes to this project are documented here. The format follows
   credentials, run with read-only `contents` permission, and install `cargo-deny` through
   `taiki-e/install-action`; Dependabot waits 7 days before proposing a new release.
 
+### Added
+
+- A file put up once and sent to many friends: `Client::upload_file(name, path)`
+  (`Request::UploadFile`) puts a file from the data folder on the XFTP servers under the
+  caller's name, told as `Event::Upload { name, state: UploadState }`;
+  `Client::send_uploaded(chat, name, caption)` (`Request::SendUploaded`) sends it to a friend
+  as an ordinary file message with a recipient description of its own, adding recipients on
+  the servers with `FADD` when the spare ones run out, so the bytes go up once;
+  `Client::delete_upload` (`Request::DeleteUpload`) takes it off the servers. An upload that
+  failed, expires within two hours, was another file or that a restart cut short is made
+  again. **Breaking:** new variants in `Request` and `Event`, and the new
+  `types::model::UploadState`.
+
 ## [0.6.0] - 2026-11-26
 
 This release is breaking: `store::StoreError` implements `From<rusqlite::Error>`, and that
