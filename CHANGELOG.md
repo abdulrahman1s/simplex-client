@@ -148,6 +148,17 @@ about 1 800 messages/s. Nothing on the wire changes.
   send side's are, and worked out again if a key is set anew. With 100 friends sending data to
   one client, the engine thread's CPU per received message falls from about 370 to 255 µs and
   the process's from about 600 to 490 µs.
+- sntrup761 key pairs, which every PQ ratchet step needs and which take about 10 ms each on a
+  build without AVX2, are made ahead on threads of their own (`ratchet-kem`: a quarter of the
+  cores, 1 to 4, two pairs waiting per thread, idle once those are made) instead of on the
+  engine thread; a step that finds none ready makes its own. With 100 friends answering
+  every message (a ratchet step per message), one client goes from about 150 to 405 messages/s
+  and its engine thread from about 6 100 to 1 950 µs per message; the same work moves to the
+  `ratchet-kem` threads, so the process's CPU per message stays about the same. A fan-out of
+  texts whose receipts come back goes from about 215 to 490-555 messages/s. In WebAssembly
+  the pairs are still made on the spot. Building with AVX2 (`-C target-cpu=x86-64-v3` or
+  `-C target-feature=+avx2`) makes the sntrup761 crate's key generation about 10 times faster
+  and decapsulation about 13 times faster, with the same keys from the same seeds.
 
 ## [0.6.0] - 2026-11-26
 
