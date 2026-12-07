@@ -17,6 +17,15 @@ All notable changes to this project are documented here. The format follows
 - Connecting incognito (`connect_incognito`, `connect_new_incognito`) fails with
   `RequestFailed` when no random name can be drawn, instead of connecting with the user's own
   profile.
+- The `ClientBuilder::log` sink no longer gets connection or message ids, contact ids or relay
+  hosts, so an application can pass its lines on to a shared log. The agent's "still
+  sending", "queue has room" and "took its queue" lines, the ratchet-sync lines, a failed file
+  transfer and the relay test lines say "a connection", "a relay" and so on, and the error
+  kind stays. The text of `net::NetError` and of `SmpError::Proxy` names no host or port
+  (their fields still hold them), so neither do the errors and log lines built from them:
+  "cannot connect to the server: …", "through a proxy: …". The tunnel's "tunnels are open"
+  note names no relay, an unexpected group event is logged by its kind, not its contents, and
+  "not a chat relay address" no longer repeats the address.
 
 ### Added
 
