@@ -6,16 +6,21 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 
+use super::checkpoint::Checkpointer;
 use super::migrate;
 use crate::store::StoreError;
 
 /// Every statement the backend runs is cached; there are about twenty distinct ones.
 const STATEMENT_CACHE: usize = 32;
 /// How long a write waits for another connection's lock (sqlx's default, kept).
-const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+pub(super) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub(in crate::store) struct Db {
     pub(in crate::store) conn: Connection,
+    /// A group is open: `atomic` makes savepoints inside it (`group.rs`).
+    pub(super) grouped: bool,
+    /// Declared after `conn`, which is closed first: that ends the thread this joins.
+    _checkpoints: Checkpointer,
 }
 
 impl Db {
@@ -27,7 +32,7 @@ impl Db {
             .append(true)
             .mode(0o600)
             .open(path)?;
-        let conn = Connection::open(path)?;
+        let mut conn = Connection::open(path)?;
         conn.busy_timeout(BUSY_TIMEOUT)?;
         conn.set_prepared_statement_cache_capacity(STATEMENT_CACHE);
         // As simplexmq: deleted rows are overwritten, not left in free pages. foreign_keys is
@@ -39,7 +44,12 @@ impl Db {
              PRAGMA foreign_keys = ON;",
         )?;
         migrate::run(&conn)?;
-        Ok(Db { conn })
+        let checkpoints = Checkpointer::start(path, &mut conn)?;
+        Ok(Db {
+            conn,
+            grouped: false,
+            _checkpoints: checkpoints,
+        })
     }
 
     /// Runs a statement without arguments, cached like the rest.

@@ -115,6 +115,37 @@ All notable changes to this project are documented here. The format follows
   confirmed) is that the relay runs this client's own late SUB from a connection the client
   had already given up on. **Breaking:** `AgentEvent::End` has a new field, `resubscribing`.
 
+### Performance
+
+Sending many messages to many connections, as a host fanning an event out to its members,
+measured with the new `examples/send_bench` (`scripts/send-bench.sh`: one client, N friends
+over a local smp-server, M messages each). At N = 1000, M = 20 on a SQLite store on btrfs, CPU
+per message falls from about 1 750 µs to about 820 µs and throughput rises from about 520 to
+about 1 800 messages/s. Nothing on the wire changes.
+
+- A message header no longer works out the public half of the ratchet key (an X448
+  multiplication, about half of all CPU), and a message's box no longer works out the send
+  queue's e2e secret: both are kept in memory beside their keys (`crypto::Memo`).
+- A queued message is stored as its ratchet step (message key and encrypted header) and its
+  agent message, about 2.5 KB, as 7.1.4 does, instead of the 16 KB sealed body (a 32 KiB row);
+  the body is encrypted and sealed for the send queue at each attempt. A retry carries the same
+  ratchet message in a new box. Rows stored the old way still send as they are. **Breaking
+  (store format):** an older build cannot read the new rows, so after a downgrade the messages
+  still queued are not sent. A waiting message's plaintext and message key are now in the
+  sealed store until it goes, where only its ciphertext was.
+- The engine loop takes up to 16 more waiting requests and network events into a turn, and the
+  turn's store writes commit as one SQLite transaction (`Store::begin_group`/`end_group`), each
+  write still all or nothing inside it; the turn's commands are sent after the commit, so none
+  leaves before the state it moved on is stored. If that commit fails, the turn's commands and
+  events are dropped and the engine stops; a restart goes on from the store.
+- WAL checkpoints, which copy the log into the database file and sync both, run on a thread of
+  their own with their own connection, asked every 250 logged pages, instead of stalling the
+  engine's writes every 1000 (rusqlite feature `hooks`). Past 4000 pages the writer copies what
+  the thread has not, so the log starts again; it stays near 16 MiB (24 MB seen under load).
+  Each SQLite store has one more thread and connection.
+- The SMP writer keeps each queue's X25519 authenticator secret for the session instead of a
+  curve multiplication per command.
+
 ## [0.6.0] - 2026-11-26
 
 This release is breaking: `store::StoreError` implements `From<rusqlite::Error>`, and that

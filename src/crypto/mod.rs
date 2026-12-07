@@ -11,6 +11,7 @@ mod hash;
 mod hkdf;
 mod key_codec;
 mod keys;
+mod memo;
 mod pad;
 mod poly;
 mod random;
@@ -26,14 +27,15 @@ pub use aes_gcm16::{
 };
 pub use alg::Alg;
 pub use cbox::{
-    CB_AUTHENTICATOR_LEN, cb_authenticate, cb_decrypt, cb_decrypt_no_pad, cb_encrypt,
-    cb_encrypt_no_pad, cb_verify,
+    CB_AUTHENTICATOR_LEN, cb_authenticate, cb_authenticate_with, cb_decrypt, cb_decrypt_no_pad,
+    cb_encrypt, cb_encrypt_no_pad, cb_verify,
 };
 pub use der::{decode_private_der, decode_public_der, encode_private_der, encode_public_der};
 pub use error::CryptoError;
 pub use hash::{key_hash, sha3_256, sha3_384, sha256, sha512};
 pub use hkdf::hkdf_sha512;
 pub use keys::{DhSecret, KeyPair, PrivateKey, PublicKey, Signature, dh};
+pub use memo::Memo;
 pub use pad::{MAX_MSG_LEN, can_pad, pad, pad_lazy, split_len, unpad, unpad_lazy};
 pub use poly::Poly1305;
 pub use random::{fill_random, random_array, random_vec};
