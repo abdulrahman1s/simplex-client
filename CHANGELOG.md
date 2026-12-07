@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- `curve25519-dalek` is 5.1.0 (RUSTSEC-2026-0620). The advisory is about its AVX-512 backend,
+  which these builds never turn on, but `cargo deny` refuses the old version. The lockfile
+  also moves `pin-project-lite` from the yanked 0.2.17 to 0.2.19.
+- CI and release workflows pin every action by commit, check out without persisted
+  credentials, run with read-only `contents` permission, and install `cargo-deny` through
+  `taiki-e/install-action`; Dependabot waits 7 days before proposing a new release.
+
 ## [0.6.0] - 2026-11-26
 
 This release is breaking: `store::StoreError` implements `From<rusqlite::Error>`, and that
