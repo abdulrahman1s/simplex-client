@@ -159,6 +159,15 @@ about 1 800 messages/s. Nothing on the wire changes.
   the pairs are still made on the spot. Building with AVX2 (`-C target-cpu=x86-64-v3` or
   `-C target-feature=+avx2`) makes the sntrup761 crate's key generation about 10 times faster
   and decapsulation about 13 times faster, with the same keys from the same seeds.
+- A connection's ratchet is stored in two rows: the part every message changes (chain keys,
+  counters, skipped keys; about 400 bytes) and the associated data and KEM state (about 5 KB),
+  which only a ratchet step changes and which is now written only then. Before, every message
+  sent or received rewrote the whole ratchet, an 8 KiB sealed row. Both rows of a change are
+  written in the same transaction as the rest of it. With 100 friends, the bytes written per
+  message fall by about 18% for a fan-out and by about 33% for messages received, and the
+  engine thread's CPU per message by about 5-10%. **Breaking (store format):** a ratchet
+  stored in one row (by 0.6.x) is stored in two rows when the store is opened, and 0.6.x
+  cannot read the new rows: a store opened by 0.7.0 cannot be used by 0.6.x.
 
 ## [0.6.0] - 2026-11-26
 

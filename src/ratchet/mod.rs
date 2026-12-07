@@ -22,6 +22,7 @@ mod resync;
 mod skipped;
 mod state;
 mod step;
+mod stored;
 mod uri;
 mod version;
 mod x3dh;
