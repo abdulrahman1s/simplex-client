@@ -1,5 +1,4 @@
-//! The peers' process (`BENCH_ROLE=peers`): joins the links the host writes on stdin, keeps
-//! every peer online, sends or answers when told, and counts what reaches the peers.
+//! The peers' process (`BENCH_ROLE=peers`): joins the links the host writes on stdin, keeps every peer online, sends or answers when told, and counts what reaches the peers.
 
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};

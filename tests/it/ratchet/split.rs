@@ -65,3 +65,28 @@ fn a_one_row_ratchet_still_loads_and_a_hot_row_needs_its_kem_row() {
     cold[0] = 9;
     assert!(Ratchet::from_stored(&hot, Some(&cold)).is_err());
 }
+
+#[test]
+fn both_rows_fit_the_buffers_set_aside_so_no_copy_of_the_keys_is_left_behind() {
+    let Pair {
+        mut alice, mut bob, ..
+    } = handshake(true, true);
+    for i in 0..3 {
+        assert_eq!(recv(&mut alice, &send(&mut bob, "b")), "b");
+        assert_eq!(recv(&mut bob, &send(&mut alice, "a")), "a");
+        let far: Vec<_> = (0..100 * i).map(|_| send(&mut bob, "x")).collect();
+        if let Some(last) = far.last() {
+            assert_eq!(recv(&mut alice, last), "x");
+        }
+        for rc in [&alice, &bob] {
+            let (hot, cold) = (rc.to_stored_hot().unwrap(), rc.to_stored_cold().unwrap());
+            assert_eq!(
+                hot.capacity(),
+                rc.stored_capacity() - 8192 + 512,
+                "hot grown, so copied"
+            );
+            assert_eq!(cold.capacity(), 8192, "cold grown, so copied");
+        }
+    }
+    assert!(alice.skipped_len() > 100);
+}

@@ -1,5 +1,4 @@
-//! A turn whose store commit fails: its commands stay unsent, its events never reach the app,
-//! and the engine stops (`turn.rs`), with the real agent on the in-memory relay.
+//! A turn whose store commit fails (`turn.rs`): its commands stay unsent, its events never reach the app, and the engine stops; the real agent on the in-memory relay.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

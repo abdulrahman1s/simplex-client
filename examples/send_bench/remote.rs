@@ -1,5 +1,4 @@
-//! The host's handle on the peers' process: it runs this binary again as `BENCH_ROLE=peers`,
-//! so the peers' CPU is not counted as the host's.
+//! The host's handle on the peers' process: this binary again as `BENCH_ROLE=peers`, so the peers' CPU is not counted as the host's.
 
 use std::io::{BufRead, BufReader, Lines, Write};
 use std::path::Path;
