@@ -73,6 +73,15 @@ fn offline(host: &Client, pump: &Pump, relay: &str, root: &std::path::Path, n: u
     cpu::report("fan-out", n * m, wall, &warm, &after);
 }
 
+/// The host's log on stderr with `BENCH_LOG` set, else nowhere.
+fn host_log() -> Box<dyn std::io::Write + Send> {
+    if std::env::var_os("BENCH_LOG").is_some() {
+        Box::new(std::io::stderr())
+    } else {
+        Box::new(std::io::sink())
+    }
+}
+
 fn main() {
     if std::env::var("BENCH_ROLE").is_ok_and(|r| r == "peers") {
         return child::run();
@@ -89,7 +98,7 @@ fn main() {
         .key("key")
         .relay(relay.clone())
         .data_tag(TAG)
-        .log(std::io::sink())
+        .log(host_log())
         .start()
         .expect("start the host");
     let pump = Pump::spawn(&host);
