@@ -77,6 +77,13 @@ All notable changes to this project are documented here. The format follows
 
 - Four flaky tests: fake-agent events are ordered, the TLS mock echoes, keepalive windows are
   wider, and the ratchet agreement is read from events.
+- A receive queue no longer stays unsubscribed while its relay session stays up, where nothing
+  reached the client on it until the session dropped. A SUB that failed with a temporary error
+  (a slow relay's timeout) is sent again after 5 s, doubling to 60 s, instead of only on the
+  next `Up`. An `END` on the current session is answered with a new SUB, up to 3 times in 10
+  minutes, then again after 10 minutes: one way to get an `END` after an outage (not
+  confirmed) is that the relay runs this client's own late SUB from a connection the client
+  had already given up on. **Breaking:** `AgentEvent::End` has a new field, `resubscribing`.
 
 ## [0.6.0] - 2026-11-26
 
